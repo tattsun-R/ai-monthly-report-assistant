@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+
+    # CLAUDE.md「動作確認」セクションのコマンド群をそのままCI化したもの。
+    # PostgreSQLはservice containerとして起動し、DATABASE_URLでbackendから接続する。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: app_password
+          POSTGRES_DB: monthly_report_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_user -d monthly_report_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      DATABASE_URL: postgresql://app_user:app_password@localhost:5432/monthly_report_db
+      # 実APIキーはCIに置かず、決定的なモック実装でAI関連ロジックを検証する
+      AI_PROVIDER: mock
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.jsセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Pythonセットアップ（グラフ保持検証用サンプル生成に必要）
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 依存関係インストール（backend）
+        run: npm ci
+
+      - name: openpyxlインストール
+        run: python -m pip install openpyxl
+
+      - name: 型チェック
+        run: npx tsc -p tsconfig.build.json --noEmit
+
+      - name: サンプルExcel生成（通常テンプレート）
+        run: npx ts-node test/generateSample.ts
+
+      - name: サンプルExcel生成（グラフ付きテンプレート）
+        run: python test/generateSampleWithChart.py
+
+      - name: DBスキーマ適用
+        run: npm run db:migrate
+
+      - name: Excel構造解析テスト（Phase1）
+        run: npx ts-node test/parser.test.ts
+
+      - name: 集計・比較テスト（Phase3）
+        run: npx ts-node test/aggregation.test.ts
+
+      - name: AIサービス単体テスト（モック、APIキー不要）
+        run: npx ts-node test/aiService.test.ts
+
+      - name: DB層テスト（要PostgreSQL）
+        run: npx ts-node test/repository.test.ts
+
+      - name: Excel書き込みテスト（書式・グラフ保持、Phase3）
+        run: npx ts-node test/excelWriter.test.ts
+
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.jsセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 依存関係インストール（frontend）
+        run: npm ci
+
+      - name: Nuxt本番ビルド確認
+        run: npm run build

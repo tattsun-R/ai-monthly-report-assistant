@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "test:parser": "ts-node test/parser.test.ts",
     "test:functions": "ts-node test/functions.test.ts",
-    "generate:sample": "ts-node test/generateSample.ts"
+    "generate:sample": "ts-node test/generateSample.ts",
+    "db:migrate": "ts-node --transpile-only -e \"require('./src/db/migrate').runMigrations().then(() => process.exit(0)).catch((e: any) => { console.error(e); process.exit(1); })\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
