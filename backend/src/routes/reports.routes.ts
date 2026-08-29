@@ -172,10 +172,11 @@ router.post(
       // 7. プログラム: 元のレイアウト・書式・グラフを維持したままExcelに反映(update_excel)
       const groupRows = pivotAggregationsToRows(current.aggregations, current.groupByRole);
       const outputPath = reportOutputPathFor(processingHistoryId);
-      await writeAggregatedDataToTemplate({
+      const writeResult = await writeAggregatedDataToTemplate({
         templateFilePath: templateFilePathFor(templateId),
         fieldMappings: templateFieldMappings, // 書き込み先セル位置は「テンプレート」側の定義を使う
         groupRows,
+        groupByRole: current.groupByRole,
         outputFilePath: outputPath,
       });
 
@@ -192,6 +193,9 @@ router.post(
         aggregations: current.aggregations,
         comparisons,
         analysisComment,
+        totalRowUpdated: writeResult.totalRowUpdated,
+        notApplicableDepartments: writeResult.notApplicableDepartments,
+        unmatchedDataGroups: writeResult.unmatchedDataGroups,
       });
     } catch (err) {
       if (processingHistoryId) {

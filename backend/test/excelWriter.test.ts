@@ -99,7 +99,87 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error("検証エラー:", err);
-  process.exit(1);
-});
+/**
+ * 合計行の再計算 & 欠落部門行の「対象外」表記の検証。
+ * sample-monthly-report.xlsx（4部門 + 合計行9行目）を使い、あえて3部門分しか
+ * 実績データが無いケースを再現する（generateSample.ts参照）。
+ */
+async function totalRowAndMissingDepartmentTest() {
+  console.log("\n=== 合計行再計算・欠落部門「対象外」表記の検証 ===");
+
+  const templatePath = path.join(__dirname, "sample-monthly-report.xlsx");
+  const outputPath = path.join(__dirname, "output-total-row-test.xlsx");
+
+  const fieldMappings: FieldMapping[] = [
+    { fieldId: "f_department", label: "部門", role: "department", sheetName: "月次実績", columnLetter: "A", dataStartRow: 4, dataEndRow: 9, confidence: 1 },
+    { fieldId: "f_sales", label: "売上金額", role: "sales_amount", sheetName: "月次実績", columnLetter: "C", dataStartRow: 4, dataEndRow: 9, confidence: 1 },
+    { fieldId: "f_cost", label: "原価", role: "cost_amount", sheetName: "月次実績", columnLetter: "D", dataStartRow: 4, dataEndRow: 9, confidence: 1 },
+  ];
+
+  // カスタマーサクセス部の実績は今回存在しない、という状況を再現
+  const groupRows = [
+    { department: "営業第一部", sales_amount: 5000000, cost_amount: 3000000 },
+    { department: "営業第二部", sales_amount: 2800000, cost_amount: 1900000 },
+    { department: "マーケティング部", sales_amount: 2200000, cost_amount: 1200000 },
+  ];
+
+  const result = await writeAggregatedDataToTemplate({
+    templateFilePath: templatePath,
+    fieldMappings,
+    groupRows,
+    groupByRole: "department",
+    outputFilePath: outputPath,
+  });
+
+  const safeRead = getExcelJsSafeReadPath(outputPath);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(safeRead.path);
+  cleanupSafeReadCopy(safeRead);
+  const ws = wb.getWorksheet("月次実績")!;
+
+  const assertions: [string, boolean][] = [
+    ["合計行(9行目)を検出して更新した", result.totalRowUpdated],
+    ["欠落部門としてカスタマーサクセス部を検出した", result.notApplicableDepartments.includes("カスタマーサクセス部")],
+    ["合計行C9が書き込んだ3部門の実値から再計算されている(10,000,000)", ws.getCell("C9").value === 10000000],
+    ["合計行D9が書き込んだ3部門の実値から再計算されている(6,100,000)", ws.getCell("D9").value === 6100000],
+    ["テンプレート固定値(10,050,000)ではなくなっている", ws.getCell("C9").value !== 10050000],
+    ["カスタマーサクセス部行(7行目)のC列が「対象外」になっている", ws.getCell("C7").value === "対象外"],
+    ["カスタマーサクセス部行(7行目)のD列が「対象外」になっている", ws.getCell("D7").value === "対象外"],
+    ["カスタマーサクセス部の部門名ラベル自体は変更されていない", ws.getCell("A7").value === "カスタマーサクセス部"],
+    ["営業第一部行(4行目)は実績値に更新されている", ws.getCell("C4").value === 5000000],
+  ];
+
+  console.log("=== 検証結果 ===");
+  let allPassed = true;
+  for (const [label, passed] of assertions) {
+    console.log(`${passed ? "OK " : "NG "} ${label}`);
+    if (!passed) allPassed = false;
+  }
+  if (!allPassed) {
+    console.error("\n一部の検証に失敗しました");
+    process.exit(1);
+  }
+  console.log("全ての検証に成功しました。合計行の再計算・欠落部門の「対象外」表記は正しく動作しています。");
+}
+
+async function run() {
+  let failed = false;
+
+  try {
+    await main();
+  } catch (err) {
+    console.error("グラフ保持テストでエラー:", err);
+    failed = true;
+  }
+
+  try {
+    await totalRowAndMissingDepartmentTest();
+  } catch (err) {
+    console.error("合計行/対象外表記テストでエラー:", err);
+    failed = true;
+  }
+
+  if (failed) process.exit(1);
+}
+
+run();
