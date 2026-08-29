@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+uploads/*
+template-files/*
+report-output/*
+test
+*.log

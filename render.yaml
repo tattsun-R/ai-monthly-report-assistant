@@ -1,0 +1,30 @@
+# Render Blueprint（https://render.com/docs/blueprint-spec）
+# 使い方: RenderダッシュボードでこのリポジトリをBlueprintとして接続すると、
+# バックエンドWebサービスとPostgreSQLが自動的にプロビジョニングされる。
+# デプロイ後、Render側の環境変数タブで ANTHROPIC_API_KEY と AI_PROVIDER=claude を手動設定すること
+# （秘匿情報のためBlueprintには書かない）。
+services:
+  - type: web
+    name: ai-monthly-report-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    envVars:
+      - key: PORT
+        value: 3001
+      - key: FRONTEND_ORIGIN
+        sync: false # デプロイ後、Vercelのフロントエンドの実URLを設定する
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-monthly-report-db
+          property: connectionString
+      - key: AI_PROVIDER
+        value: claude
+      - key: ANTHROPIC_API_KEY
+        sync: false # Renderダッシュボードで直接設定（このファイルには書かない）
+    healthCheckPath: /api/health
+
+databases:
+  - name: ai-monthly-report-db
+    databaseName: monthly_report_db
+    user: app_user

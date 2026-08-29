@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+uploads/*
+!uploads/.gitkeep
+template-files/*
+!template-files/.gitkeep
+report-output/*
+!report-output/.gitkeep
+test/*.xlsx
+*.log

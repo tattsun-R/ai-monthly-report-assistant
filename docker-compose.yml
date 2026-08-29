@@ -1,0 +1,45 @@
+# ローカル開発用。`docker compose up` でPostgreSQLとバックエンドを一括起動できる。
+# フロントエンド(Nuxt)はホットリロードの都合上、Dockerに含めず `cd frontend && npm run dev` を推奨。
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: app_password
+      POSTGRES_DB: monthly_report_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d monthly_report_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      FRONTEND_ORIGIN: http://localhost:3000
+      DATABASE_URL: postgresql://app_user:app_password@postgres:5432/monthly_report_db
+      # 本番ではAI_PROVIDER=claude + ANTHROPIC_API_KEYを設定すること
+      AI_PROVIDER: mock
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backend_uploads:/app/uploads
+      - backend_templates:/app/template-files
+      - backend_reports:/app/report-output
+
+volumes:
+  postgres_data:
+  backend_uploads:
+  backend_templates:
+  backend_reports:
