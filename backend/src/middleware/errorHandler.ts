@@ -70,8 +70,15 @@ export function errorHandler(
   }
 
   // PostgreSQL接続エラー（DB未起動・接続情報誤りなど）を分かりやすく返す
-  if (err instanceof Error && /ECONNREFUSED|password authentication|does not exist/i.test(err.message)) {
-    console.error(`[DbError] ${err.message}`);
+  // Node.jsのdual-stack接続試行時、pgドライバの接続失敗はAggregateErrorとして投げられ、
+  // その.messageは空文字列になる（詳細は.errors配列側）ため、messageだけでなくcodeも見る。
+  const dbErrorPattern = /ECONNREFUSED|password authentication|does not exist/i;
+  const errCode = (err as { code?: unknown })?.code;
+  const isDbConnectionError =
+    err instanceof Error &&
+    (dbErrorPattern.test(err.message) || (typeof errCode === "string" && dbErrorPattern.test(errCode)));
+  if (isDbConnectionError) {
+    console.error(`[DbError] ${(err as Error).message || errCode}`);
     return res.status(503).json({
       error: {
         code: "VALIDATION_ERROR",
