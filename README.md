@@ -166,6 +166,7 @@ npm run dev   # http://localhost:3000
 - `ANTHROPIC_API_KEY` 等の秘匿情報は `.env`（gitignore対象）で管理し、コードにハードコードしない
 - Excel全体をAIに渡さず、構造のサマリーや集計結果の数値のみを送信することでトークン消費と情報漏洩リスクを低減
 - テンプレート原本ファイルはPostgreSQLではなくファイルシステム（`template-files/`）に保存し、DBにはメタ情報のみを持たせる設計（`templateFileStorage.ts` にS3等への差し替え口を用意）
+- **既知の制約（Renderデプロイ時）**: `template-files/`・`report-output/`はコンテナのローカルディスクに保存する設計のため、Renderの永続ディスク（`disk:`、Starter以上の有料プランのみ）を付与していないFreeプランでは、再デプロイやコンテナ再起動のたびに登録済みテンプレート原本・生成済み報告書が失われる。Freeプランで運用する場合はこの制約を許容するか、有料プランで永続ディスクを追加するか、`templateFileStorage.ts`/`reportOutputStorage.ts`をS3等の外部オブジェクトストレージに差し替える対応が必要（`render.yaml`参照）。
 - **Phase4で追加**: 全APIリクエストへのレート制限（15分あたり300件）、AI呼び出しエンドポイントへの追加レート制限（15分あたり30件）、Helmetによるセキュリティヘッダー付与（CSP, X-Frame-Options等）、Zodによるリクエストボディの型・形式バリデーション、起動時の環境変数チェック（DATABASE_URL/ANTHROPIC_API_KEY未設定時に警告）
 
 ## Phase4で追加した内容（エラー処理仕上げ・セキュリティ・デプロイ準備）

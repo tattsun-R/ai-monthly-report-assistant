@@ -3,6 +3,12 @@
 # バックエンドWebサービスとPostgreSQLが自動的にプロビジョニングされる。
 # デプロイ後、Render側の環境変数タブで ANTHROPIC_API_KEY と AI_PROVIDER=claude を手動設定すること
 # （秘匿情報のためBlueprintには書かない）。
+#
+# 既知の制約: template-files/・report-output/ はコンテナのローカルディスクに保存される設計のため、
+# 永続ディスク（disk:、Starter以上の有料プランのみ）を付与していないFreeプランでは、
+# 再デプロイ・コンテナ再起動のたびに登録済みテンプレート原本・生成済み報告書が失われる
+# （CLAUDE.md「既知の制約」参照）。有料プランで運用する場合は type: web の下に
+# disk: { name: ..., mountPath: /app/template-files, sizeGB: 1 } のようなディスク定義の追加を検討すること。
 services:
   - type: web
     name: ai-monthly-report-backend
