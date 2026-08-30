@@ -12,7 +12,7 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/src/db/schema.sql ./src/db/schema.sql
+COPY --from=build /app/src/db/schema.sql ./dist/db/schema.sql
 
 # アップロード一時ファイル・テンプレート原本・生成物の永続化用ディレクトリ
 # 本番ではボリュームマウント、または外部オブジェクトストレージへの差し替えを推奨
