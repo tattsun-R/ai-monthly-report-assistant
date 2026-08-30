@@ -177,7 +177,8 @@ npm run dev   # http://localhost:3000
 - **起動時自動マイグレーション** (`db/migrate.ts`): 起動時に`schema.sql`を自動適用。まっさらなPostgreSQLに対して実機検証済み（テーブル0件→起動→3テーブル自動作成、2回目起動でも冪等にエラーなく完了することを確認）。Renderなどにデプロイした際、手動で`psql -f schema.sql`を実行する必要がない
 - **Helmet**: セキュリティヘッダー付与を実機確認（`Content-Security-Policy`, `X-Frame-Options`, `Strict-Transport-Security`等）
 - **express-rate-limit**: 全体レート制限＋AI呼び出しエンドポイントへの追加制限
-- **デプロイ設定一式**: `backend/Dockerfile`（マルチステージビルド）, `docker-compose.yml`（ローカル開発用、PostgreSQL+バックエンド）, `render.yaml`（Render Blueprint）, `frontend/vercel.json`（Vercel設定）
+- **デプロイ設定一式**: `backend/Dockerfile`（マルチステージビルド）, `docker-compose.yml`（ローカル開発用、PostgreSQL+バックエンド）, `render.yaml`（Render Blueprint、backendのみ）, `frontend/vercel.json`（Vercel設定）
+- **DB本番運用**: 本番のPostgreSQLはRenderの無料プラン（30日で期限切れ）ではなく、永続無料プランを持つ[Neon](https://neon.tech)を使用。そのため`render.yaml`に`databases:`セクションは無く、`DATABASE_URL`はRenderダッシュボードで手動設定する運用にしている
 
 ## Claude Codeへの引き継ぎについて
 

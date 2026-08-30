@@ -127,9 +127,11 @@ npm run build   # Nuxt本番ビルド確認
   PostgreSQLはGitHub Actionsのservice containerとして起動可能。
 
 ### 5. デプロイの実行 [優先度: 高、最終ゴール]
-- バックエンド: `render.yaml` を使い、RenderにBlueprintとしてデプロイ。デプロイ後、
-  Renderダッシュボードで `ANTHROPIC_API_KEY`（本番用の実キー）と、Vercel側のURLが確定してから
-  `FRONTEND_ORIGIN` を設定すること（このファイルには秘匿情報を書いていない）。
+- バックエンド: `render.yaml` を使い、RenderにBlueprintとしてデプロイ。DBはRenderの無料PostgreSQL
+  （30日で期限切れになる）ではなく、永続無料プランを持つ[Neon](https://neon.tech)を使う構成にしている。
+  そのため`render.yaml`に`databases:`セクションは無く、デプロイ後Renderダッシュボードで
+  `DATABASE_URL`（Neonの接続文字列）・`ANTHROPIC_API_KEY`（本番用の実キー）を設定し、Vercel側のURLが
+  確定してから`FRONTEND_ORIGIN`を設定すること（このファイルには秘匿情報を書いていない）。
 - フロントエンド: `frontend/vercel.json` を使い、VercelにNuxtプロジェクトとしてデプロイ。
   環境変数 `NUXT_PUBLIC_API_BASE` にRenderのバックエンドURL（例: `https://xxx.onrender.com/api`）を設定。
 - デプロイ後、`/api/health` で `dbConnected: true` になっていることを必ず確認すること
