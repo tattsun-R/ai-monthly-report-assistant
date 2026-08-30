@@ -18,6 +18,7 @@ services:
     name: ai-monthly-report-backend
     runtime: docker
     plan: free
+    region: oregon # NeonをAWS us-west-2(Oregon)で運用するため、レイテンシを抑える目的で明示
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     envVars:
