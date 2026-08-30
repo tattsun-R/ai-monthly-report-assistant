@@ -107,3 +107,90 @@ jobs:
 
       - name: Nuxt本番ビルド確認
         run: npm run build
+
+  docker-smoke-test:
+    runs-on: ubuntu-latest
+
+    # backend/Dockerfileを実際にビルド・起動して本番相当の動作を確認する。
+    # npm run devでのローカル確認だけでは、devDependencies誤分類やCOPY先の
+    # パスミスなど「Dockerビルド本番ステージ特有の不具合」が見つからないことが
+    # 実際にあったため追加した（詳細はCLAUDE.md参照）。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: app_password
+          POSTGRES_DB: monthly_report_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_user -d monthly_report_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: backend/Dockerfileをビルド（本番相当イメージ）
+        run: docker build -t ai-monthly-report-backend:ci -f backend/Dockerfile backend
+
+      - name: コンテナ起動
+        # --network host で、service containerのPostgreSQL(localhost:5432)にそのまま到達させる
+        run: |
+          docker run -d --name backend-smoke \
+            --network host \
+            -e PORT=3001 \
+            -e DATABASE_URL="postgresql://app_user:app_password@localhost:5432/monthly_report_db" \
+            -e AI_PROVIDER=mock \
+            -e FRONTEND_ORIGIN="http://localhost:3000" \
+            ai-monthly-report-backend:ci
+
+      - name: ヘルスチェック待機
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3001/api/health -o /tmp/health.json; then
+              echo "起動確認OK（${i}回目でヘルスチェック成功）"
+              cat /tmp/health.json
+              exit 0
+            fi
+            echo "起動待機中...（${i}回目）"
+            sleep 2
+          done
+          echo "ヘルスチェックがタイムアウトしました"
+          exit 1
+
+      - name: ヘルスチェックのレスポンス内容を検証
+        run: |
+          status=$(curl -s -o /tmp/health.json -w "%{http_code}" http://localhost:3001/api/health)
+          echo "HTTP $status"
+          cat /tmp/health.json
+          if [ "$status" != "200" ]; then
+            echo "エラー: /api/healthが200を返しませんでした"
+            exit 1
+          fi
+          if ! grep -q '"dbConnected":true' /tmp/health.json; then
+            echo "エラー: dbConnected:trueになっていません（DB接続に失敗しています）"
+            exit 1
+          fi
+
+      - name: DBマイグレーションが実際に実行されたことを確認
+        # schema.sqlのCOPY先パスが誤っているとテーブルが1つも作成されず、
+        # GET /api/templatesが500エラーになる（実際に本番でこの不具合が発生した）。
+        run: |
+          status=$(curl -s -o /tmp/templates.json -w "%{http_code}" http://localhost:3001/api/templates)
+          echo "HTTP $status"
+          cat /tmp/templates.json
+          if [ "$status" != "200" ]; then
+            echo "エラー: GET /api/templatesが200を返しませんでした。DBマイグレーションが正しく実行されていない可能性があります。"
+            exit 1
+          fi
+
+      - name: コンテナログ出力（失敗時のデバッグ用）
+        if: always()
+        run: docker logs backend-smoke || true
+
+      - name: コンテナ停止・削除
+        if: always()
+        run: docker rm -f backend-smoke || true
