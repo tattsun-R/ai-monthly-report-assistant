@@ -138,8 +138,12 @@ onMounted(async () => {
   isLoadingTemplates.value = false;
 });
 
+// config.public.apiBaseは末尾に/apiを含む（例: https://xxx.onrender.com/api）一方、
+// backendが返すdownloadUrlも先頭に/apiを含む（例: /api/reports/download/:id）ため、
+// 単純連結すると/apiが二重になる。apiBase側の末尾/apiを取り除いたオリジンに連結する。
+const apiOrigin = computed(() => config.public.apiBase.replace(/\/api\/?$/, ""));
 const downloadUrl = computed(() =>
-  result.value ? `${config.public.apiBase}${result.value.downloadUrl}` : ""
+  result.value ? `${apiOrigin.value}${result.value.downloadUrl}` : ""
 );
 
 async function onGenerate() {
